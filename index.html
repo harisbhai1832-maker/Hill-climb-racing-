@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hill Climb Adventure</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* --- CSS STYLES --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background-color: #000; touch-action: none; }
+
+        /* Variables for Day/Night Mode */
+        :root {
+            --sky-top: #4A90E2; --sky-bottom: #87CEEB;
+            --dirt-top: #654321; --dirt-bottom: #3b2815;
+            --grass: #7CFC00; --text-main: #FFFFFF;
+            --btn-primary: #FF9800; --btn-primary-dark: #F57C00;
+            --panel-bg: rgba(0, 0, 0, 0.7);
+        }
+
+        body.dark-mode {
+            --sky-top: #0F2027; --sky-bottom: #203A43;
+            --dirt-top: #2C3E50; --dirt-bottom: #1a252f;
+            --grass: #27ae60;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* UI Layers & Screens */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; pointer-events: auto; transition: opacity 0.3s ease; }
+        .hidden { opacity: 0; pointer-events: none !important; z-index: -1; }
+
+        /* Main Menu Styling */
+        #main-menu { background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom)); z-index: 100; transition: background 0.5s ease; }
+        h1 { font-size: clamp(2.5rem, 8vw, 4rem); color: var(--text-main); text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; margin-bottom: 20px; text-align: center; line-height: 1.1; letter-spacing: 2px; }
+        
+        .btn { background: var(--btn-primary); border: 3px solid #FFF; border-radius: 15px; padding: 15px 40px; font-size: 1.5rem; color: #FFF; cursor: pointer; text-transform: uppercase; font-weight: 800; box-shadow: 0 8px 0 var(--btn-primary-dark), 0 15px 20px rgba(0,0,0,0.4); transition: transform 0.1s, box-shadow 0.1s; display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+        .btn:active { transform: translateY(8px); box-shadow: 0 0px 0 var(--btn-primary-dark), 0 5px 10px rgba(0,0,0,0.4); }
+
+        .modal-content { background: var(--panel-bg); backdrop-filter: blur(10px); border: 3px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 30px; text-align: center; color: white; display: flex; flex-direction: column; gap: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); min-width: 300px; }
+        .stat-item { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.2rem; text-shadow: 1px 1px 3px #000; }
+        .stat-icon { color: #FFD700; }
+
+        .menu-btn-small { position: absolute; background: rgba(0,0,0,0.5); border: 2px solid white; color: white; border-radius: 50%; width: 45px; height: 45px; font-size: 1.2rem; pointer-events: auto; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,0.8); transition: transform 0.1s; }
+        .menu-btn-small:active { transform: translateY(4px); box-shadow: 0 0px 0 rgba(0,0,0,0.8); }
+
+        /* HUD (Heads Up Display) */
+        #hud { justify-content: space-between; padding: 20px; pointer-events: none; flex-direction: row; align-items: flex-start; z-index: 50; }
+        .top-bar { display: flex; justify-content: space-between; width: 100%; pointer-events: none; }
+        .stats-container { display: flex; flex-direction: column; gap: 8px; }
+        
+        /* Fuel Gauge UI */
+        .fuel-container { width: 180px; height: 24px; border: 3px solid white; border-radius: 12px; background: rgba(0,0,0,0.6); overflow: hidden; margin-top: 5px; position: relative; }
+        #fuel-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #e74c3c 0%, #f1c40f 50%, #2ecc71 100%); transition: width 0.1s linear; transform-origin: left; }
+        .fuel-icon { position: absolute; left: 5px; top: 2px; color: white; font-size: 0.9rem; text-shadow: 1px 1px 1px #000; }
+
+        /* Game Controls (Pedals) */
+        .controls { position: absolute; bottom: 30px; width: 100%; display: flex; justify-content: space-between; padding: 0 40px; pointer-events: none; }
+        .pedal { width: 100px; height: 120px; background: linear-gradient(to bottom, #e0e0e0, #888); border: 5px solid #333; border-radius: 20px; display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; pointer-events: auto; opacity: 0.7; box-shadow: inset 0px 0px 15px rgba(0,0,0,0.6), 0px 8px 15px rgba(0,0,0,0.6); transition: opacity 0.2s; }
+        .pedal:active { transform: perspective(300px) rotateX(25deg); opacity: 1; border-color: #000; }
+        .pedal .dot { width: 18px; height: 18px; background: #222; border-radius: 50%; box-shadow: inset 2px 2px 4px #000, 1px 1px 1px rgba(255,255,255,0.4); margin: 4px; }
+        .pedal span { width: 100%; text-align: center; color: #222; font-weight: 900; font-size: 1rem; text-shadow: 1px 1px 0px rgba(255,255,255,0.5); letter-spacing: 1px; }
+
+        /* Game Over Screen */
+        #game-over { background: rgba(0,0,0,0.85); z-index: 90; }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        
+        <div id="main-menu" class="screen">
+            <button class="menu-btn-small" style="top: 20px; left: 20px;" id="theme-toggle"><i class="fas fa-moon"></i></button>
+            <h1>HILL CLIMB<br>ADVENTURE</h1>
+            <div class="modal-content" style="margin-bottom: 30px;">
+                <div class="stat-item"><i class="fas fa-coins stat-icon"></i> Total Coins: <span id="menu-coins">0</span></div>
+                <div class="stat-item"><i class="fas fa-trophy stat-icon"></i> Best Distance: <span id="menu-best">0</span>m</div>
+            </div>
+            <button class="btn" id="start-btn"><i class="fas fa-play"></i> PLAY NOW</button>
+            <button class="btn" id="upgrade-btn" style="font-size: 1.2rem; padding: 12px 30px; background: #9b59b6; box-shadow: 0 8px 0 #8e44ad;"><i class="fas fa-cogs"></i> GARAGE</button>
+        </div>
+
+        <div id="hud" class="screen hidden">
+            <div class="top-bar">
+                <div class="stats-container">
+                    <div class="stat-item" style="justify-content: flex-start; font-size: 1.5rem;"><i class="fas fa-tachometer-alt stat-icon" style="color:#FFF;"></i> <span id="hud-dist">0</span>m</div>
+                    <div class="stat-item" style="justify-content: flex-start;"><i class="fas fa-coins stat-icon"></i> <span id="hud-coins">0</span></div>
+                    <div class="fuel-container">
+                        <i class="fas fa-gas-pump fuel-icon"></i>
+                        <div id="fuel-bar"></div>
+                    </div>
+                </div>
+                <button class="menu-btn-small" id="pause-btn" style="position: relative; right: 0; top: 0;"><i class="fas fa-pause"></i></button>
+            </div>
+
+            <div class="controls">
+                <div class="pedal" id="brake-pedal">
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    <span>BRAKE</span>
+                </div>
+                <div class="pedal" id="gas-pedal">
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    <span>GAS</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-over" class="screen hidden">
+            <div class="modal-content">
+                <h2 style="font-size: 2.8rem; color: #e74c3c; text-shadow: 2px 2px 0 #000;">GAME OVER</h2>
+                <p id="game-over-reason" style="font-size: 1.2rem; color: #f1c40f;">Out of Fuel!</p>
+                <hr style="border-color: rgba(255,255,255,0.2); margin: 10px 0;">
+                <div style="margin: 10px 0; display:flex; flex-direction:column; gap:10px;">
+                    <div class="stat-item justify-center">Distance: <span id="go-dist">0</span>m</div>
+                    <div class="stat-item justify-center">Coins Collected: <span id="go-coins">0</span></div>
+                </div>
+                <button class="btn" id="restart-btn" style="width: 100%; justify-content: center;"><i class="fas fa-redo"></i> RESTART</button>
+                <button class="btn" id="home-btn" style="width: 100%; justify-content: center; background: #3498db; box-shadow: 0 8px 0 #2980b9;"><i class="fas fa-home"></i> MAIN MENU</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Core Setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Game State Variables
+        let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+        let animationId;
+        let camera = { x: 0, y: 0 };
+        
+        // Input Tracking
+        const keys = { gas: false, brake: false };
+
+        // Save Data Handling (Local Storage)
+        let playerData = JSON.parse(localStorage.getItem('hillClimbSave')) || {
+            coins: 0, bestDistance: 0, upgrades: { engine: 1, suspension: 1, tires: 1 }
+        };
+
+        // UI Elements Object Cache
+        const ui = {
+            mainMenu: document.getElementById('main-menu'),
+            hud: document.getElementById('hud'),
+            gameOver: document.getElementById('game-over'),
+            hudDist: document.getElementById('hud-dist'),
+            hudCoins: document.getElementById('hud-coins'),
+            fuelBar: document.getElementById('fuel-bar'),
+            menuCoins: document.getElementById('menu-coins'),
+            menuBest: document.getElementById('menu-best'),
+            goDist: document.getElementById('go-dist'),
+            goCoins: document.getElementById('go-coins'),
+            goReason: document.getElementById('game-over-reason')
+        };
+
+        // 2. UI Functions
+        function updateMainMenuUI() {
+            ui.menuCoins.innerText = playerData.coins;
+            ui.menuBest.innerText = Math.floor(playerData.bestDistance);
+        }
+        updateMainMenuUI();
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            document.body.classList.toggle('dark-mode');
+            let icon = document.querySelector('#theme-toggle i');
+            if(document.body.classList.contains('dark-mode')) {
+                icon.classList.remove('fa-moon'); icon.classList.add('fa-sun');
+            } else {
+                icon.classList.remove('fa-sun'); icon.classList.add('fa-moon');
+            }
+        });
+
+        // 3. Control Listeners (Touch & Desktop)
+        const gasPedal = document.getElementById('gas-pedal');
+        const brakePedal = document.getElementById('brake-pedal');
+
+        // Touch
+        gasPedal.addEventListener('touchstart', (e) => { e.preventDefault(); keys.gas = true; }, {passive: false});
+        gasPedal.addEventListener('touchend', (e) => { e.preventDefault(); keys.gas = false; }, {passive: false});
+        brakePedal.addEventListener('touchstart', (e) => { e.preventDefault(); keys.brake = true; }, {passive: false});
+        brakePedal.addEventListener('touchend', (e) => { e.preventDefault(); keys.brake = false; }, {passive: false});
+        
+        // Mouse (For desktop testing)
+        gasPedal.addEventListener('mousedown', () => keys.gas = true);
+        gasPedal.addEventListener('mouseup', () => keys.gas = false);
+        gasPedal.addEventListener('mouseleave', () => keys.gas = false);
+        brakePedal.addEventListener('mousedown', () => keys.brake = true);
+        brakePedal.addEventListener('mouseup', () => keys.brake = false);
+        brakePedal.addEventListener('mouseleave', () => keys.brake = false);
+
+        // Keyboard
+        window.addEventListener('keydown', (e) => {
+            if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.gas = true;
+            if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.brake = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if(e.code === 'ArrowRight' || e.code === 'KeyD') keys.gas = false;
+            if(e.code === 'ArrowLeft' || e.code === 'KeyA') keys.brake = false;
+        });
+
+        // 4. Procedural Terrain Generation Engine
+        class Terrain {
+            constructor() {
+                this.points = [];
+                this.segmentLength = 80; // Smoothness of hills
+                this.generateInitial(200);
+            }
+
+            // Custom mathematical noise for realistic hills without external libraries
+            noise(x) {
+                return (Math.sin(x * 0.008) * 120) + 
+                       (Math.sin(x * 0.02) * 60) + 
+                       (Math.sin(x * 0.05) * 20); 
+            }
+
+            generateInitial(count) {
+                for(let i = 0; i < count; i++) {
+                    let worldX = i * this.segmentLength;
+                    // Starting flat area for the car
+                    let yPos = (i < 10) ? canvas.height * 0.7 : canvas.height * 0.7 + this.noise(worldX - (10*this.segmentLength));
+                    this.points.push({ x: worldX, y: yPos });
+                }
+            }
+
+            draw(ctx, camX, camY) {
+                ctx.save();
+                ctx.translate(-camX, -camY);
+                
+                let style = getComputedStyle(document.body);
+                let dirtTop = style.getPropertyValue('--dirt-top').trim();
+                let dirtBottom = style.getPropertyValue('--dirt-bottom').trim();
+                let grassColor = style.getPropertyValue('--grass').trim();
+
+                ctx.beginPath();
+                
+                // Optimized Rendering: Only draw visible segments
+                let startIdx = Math.max(0, Math.floor(camX / this.segmentLength) - 1);
+                let endIdx = Math.min(this.points.length, startIdx + Math.ceil(canvas.width / this.segmentLength) + 3);
+
+                ctx.moveTo(this.points[startIdx].x, canvas.height + camY + 1000); // Bottom left boundary
+                
+                for (let i = startIdx; i < endIdx; i++) {
+                    ctx.lineTo(this.points[i].x, this.points[i].y);
+                }
+                
+                ctx.lineTo(this.points[endIdx-1].x, canvas.height + camY + 1000); // Bottom right boundary
+                ctx.closePath();
+
+                // Fill Dirt Gradient
+                let gradient = ctx.createLinearGradient(0, camY, 0, camY + canvas.height);
+                gradient.addColorStop(0, dirtTop);
+                gradient.addColorStop(1, dirtBottom);
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // Draw Thick Grass Surface
+                ctx.beginPath();
+                for (let i = startIdx; i < endIdx; i++) {
+                    if (i === startIdx) ctx.moveTo(this.points[i].x, this.points[i].y);
+                    else ctx.lineTo(this.points[i].x, this.points[i].y);
+                }
+                ctx.lineWidth = 18;
+                ctx.strokeStyle = grassColor;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // 5. Game Flow Logic (Preview Loop)
+        let terrain;
+        
+        function startGame() {
+            gameState = 'PLAYING';
+            ui.mainMenu.classList.add('hidden');
+            ui.gameOver.classList.add('hidden');
+            ui.hud.classList.remove('hidden');
+            
+            terrain = new Terrain();
+            camera = { x: 0, y: 0 };
+            
+            if(!animationId) requestAnimationFrame(gameLoop);
+        }
+
+        function showMenu() {
+            gameState = 'MENU';
+            ui.mainMenu.classList.remove('hidden');
+            ui.gameOver.classList.add('hidden');
+            ui.hud.classList.add('hidden');
+            updateMainMenuUI();
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+
+        // Button Binding
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('home-btn').addEventListener('click', showMenu);
+
+        // Temp Background Renderer Loop
+        function gameLoop() {
+            if (gameState === 'PLAYING') {
+                // Draw Dynamic Sky Background
+                let style = getComputedStyle(document.body);
+                let grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+                grad.addColorStop(0, style.getPropertyValue('--sky-top').trim());
+                grad.addColorStop(1, style.getPropertyValue('--sky-bottom').trim());
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Simulate Camera Movement for preview
+                if(keys.gas) camera.x += 10;
+                if(keys.brake) camera.x -= 10;
+                if(camera.x < 0) camera.x = 0;
+
+                // Draw Terrain
+                terrain.draw(ctx, camera.x, camera.y);
+                
+                // Show prompt for user to continue
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(canvas.width/2 - 250, canvas.height/3, 500, 100);
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 22px Poppins';
+                ctx.textAlign = 'center';
+                ctx.fillText("✅ UI & Terrain Engine Ready!", canvas.width/2, canvas.height/3 + 40);
+                ctx.fillStyle = '#f1c40f';
+                ctx.fillText("Reply 'Continue' to add Car Physics & Collision", canvas.width/2, canvas.height/3 + 70);
+            }
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize background rendering for the menu effect
+        ctx.fillStyle = "#4A90E2";
+        ctx.fillRect(0,0, canvas.width, canvas.height);
+
+    </script>
+</body>
+                                                                                                         </html>
+
